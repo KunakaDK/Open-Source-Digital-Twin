@@ -1,0 +1,8 @@
+check,count
+duplicate timestamps removed,12
+missing values on arrival,16
+values outside physical range,6
+spikes removed (MAD z > 6),13
+flatlined readings removed,3
+single-month gaps interpolated,27
+usable observations retained,565
