@@ -21,7 +21,29 @@ import flopy
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-MF6_EXE = os.environ.get("MF6_EXE", os.path.expanduser("~/bin/mf6"))
+def mf6_path() -> str:
+    """Locate the MODFLOW 6 executable.
+
+    Order: the MF6_EXE environment variable, then PATH (which is where
+    `get-modflow :python` puts it inside an active virtual environment), then a
+    couple of common folders. Raises with the install command if nothing works.
+    """
+    env = os.environ.get("MF6_EXE")
+    if env:
+        return env
+    found = shutil.which("mf6")
+    if found:
+        return found
+    for name in ("mf6", "mf6.exe"):
+        for folder in ("~/bin", "~/.local/bin", "~/.local/share/flopy/bin"):
+            cand = os.path.join(os.path.expanduser(folder), name)
+            if os.path.exists(cand):
+                return cand
+    raise FileNotFoundError(
+        "MODFLOW 6 executable not found.\n"
+        "With your virtual environment active, run:  get-modflow :python\n"
+        "Or install it anywhere and set the MF6_EXE environment variable to its path."
+    )
 
 NROW, NCOL = 40, 40
 DELR = DELC = 500.0           # m
@@ -95,7 +117,7 @@ def build_model(sc: Scenario, ws: str) -> flopy.mf6.MFSimulation:
 
     nper = len(sc.recharge)
     sim = flopy.mf6.MFSimulation(sim_name=sc.name, sim_ws=ws,
-                                 exe_name=MF6_EXE, version="mf6")
+                                 exe_name=mf6_path(), version="mf6")
 
     perioddata = []
     sstate = {}

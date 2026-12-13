@@ -58,8 +58,14 @@ def raw_observations(heads: np.ndarray, seed: int = 11) -> pd.DataFrame:
     return df.sort_values(["piezo_id", "date"]).reset_index(drop=True)
 
 
-def quality_control(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Return (clean frame, QC summary). Flags are explicit, never silent."""
+def quality_control(df: pd.DataFrame, lo: float = BOTM, hi: float = TOP + 5.0,
+                    max_gap: int = 1) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Return (clean frame, QC summary). Flags are explicit, never silent.
+
+    lo/hi are the physically plausible head bounds; they default to the
+    synthetic aquifer but are passed explicitly when the same checks are run
+    against a real monitoring record.
+    """
     log = []
     work = df.copy()
     work["flag"] = ""
@@ -71,7 +77,7 @@ def quality_control(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     missing = work.head_m.isna().sum()
     log.append(("missing values on arrival", int(missing)))
 
-    out_of_range = ~work.head_m.between(BOTM, TOP + 5.0) & work.head_m.notna()
+    out_of_range = ~work.head_m.between(lo, hi) & work.head_m.notna()
     work.loc[out_of_range, "flag"] = "range"
     log.append(("values outside physical range", int(out_of_range.sum())))
     work.loc[out_of_range, "head_m"] = np.nan
@@ -107,11 +113,11 @@ def quality_control(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
     for pid, g in work.groupby("piezo_id"):
         g = g.sort_values("date").copy()
         before = g.head_m.isna().sum()
-        g["head_m"] = g.head_m.interpolate(limit=1, limit_area="inside")
+        g["head_m"] = g.head_m.interpolate(limit=max_gap, limit_area="inside")
         filled += before - g.head_m.isna().sum()
         out.append(g)
     work = pd.concat(out, ignore_index=True)
-    log.append(("single-month gaps interpolated", int(filled)))
+    log.append((f"gaps of <= {max_gap} step(s) interpolated", int(filled)))
     log.append(("usable observations retained", int(work.head_m.notna().sum())))
 
     summary = pd.DataFrame(log, columns=["check", "count"])

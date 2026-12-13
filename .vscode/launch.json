@@ -1,0 +1,30 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "1 - Truth run and quality control", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/src/pipeline.py", "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal", "justMyCode": false },
+    { "name": "2 - Ensemble Kalman filter (~4 min)", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/src/assimilate.py", "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal", "justMyCode": false },
+    { "name": "2b - EnKF, 8-month diagnostic", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/src/assimilate.py", "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal", "justMyCode": false,
+      "env": { "DIAG": "1", "MONTHS": "8" } },
+    { "name": "3 - ML surrogate (~5 min)", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/src/surrogate.py", "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal", "justMyCode": false },
+    { "name": "4 - Real monitoring record", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/src/real_data.py", "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal", "justMyCode": false },
+    { "name": "5 - Figures", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/src/figures.py", "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal", "justMyCode": false },
+    { "name": "Everything, in order", "type": "debugpy", "request": "launch",
+      "program": "${workspaceFolder}/run_all.py", "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal", "justMyCode": false },
+    { "name": "Dashboard (Streamlit)", "type": "debugpy", "request": "launch",
+      "module": "streamlit", "args": ["run", "${workspaceFolder}/src/dashboard.py"],
+      "cwd": "${workspaceFolder}", "console": "integratedTerminal", "justMyCode": false }
+  ]
+}

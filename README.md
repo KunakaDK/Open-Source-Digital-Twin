@@ -6,11 +6,16 @@ assimilation of that feed into the model, a machine-learning surrogate fast
 enough for interactive use, and a dashboard that shows state, forecast and
 uncertainty.
 
-**The aquifer is synthetic.** There is no real field data here. A 20 × 20 km
-semi-arid plain was invented so that the truth is known and every claim below
-can be checked against it. That is the point: with a known truth you can
-measure whether assimilation actually helps, which is impossible to do
-honestly on a real aquifer.
+**The aquifer is synthetic, on purpose.** A 20 × 20 km semi-arid plain was
+invented so that the truth is known and every claim below can be checked
+against it. With a known truth you can measure whether assimilation actually
+helps, which is impossible to do honestly on a real aquifer.
+
+The obvious objection to that is fair: quality control that only ever meets
+faults you injected yourself has not been tested. So section 5 points the same
+code at a **real** record — 55 years of observations from a Dutch monitoring
+well, four real abstraction series and real precipitation and evaporation —
+and reports what it finds there.
 
 ---
 
@@ -126,31 +131,100 @@ MODFLOW.
 
 ![scenarios](figures/fig6_scenarios.png)
 
-## 4. Dashboard
+## 4. The same pipeline on a real record
+
+Everything above is synthetic. To test the parts that can be tested against
+reality, the quality-control stage and an honest train–test split were run on a
+real case: one monitoring well observed from 1960 to 2015, the four abstraction
+wells that draw on it, and the precipitation and evaporation over it. The data
+is the `multiple_wells` example shipped with
+[pastas](https://github.com/pastas/pastas) (MIT; case study by R. C. Calje,
+D. A. Brakenhoff and R. A. Collenteur, Artesia Water). It is downloaded at run
+time, not redistributed here.
+
+**What the checks found in a record nobody tampered with.** 2,846 readings, with
+the sampling interval running from 1 day to 263 days — the series changes
+frequency partway through and is not regular. The same code flagged 11 spikes
+and 16 flatlined readings, and interpolated 27 short gaps. Flagged values are
+replaced rather than deleted, so the record keeps its length.
+
+![real record](figures/fig7_real_record.png)
+
+**How much of the head a model can explain from forcing alone.** Monthly head
+regressed on precipitation, evaporation and total abstraction, with
+exponentially weighted histories at 3, 12, 36 and 120 months for aquifer
+memory. Lagged head is deliberately excluded: including it would predict the
+series from itself.
+
+| model | chronological hold-out RMSE | chronological R² | shuffled 5-fold R² | optimism |
+|---|---|---|---|---|
+| Gradient boosting | **0.365 m** | **0.380** | 0.937 | +0.558 |
+| Random forest | 0.383 m | 0.316 | 0.926 | +0.610 |
+| Ridge | 0.774 m | −1.789 | 0.725 | +2.514 |
+| Mean of training period | 0.670 m | −1.088 | — | — |
+
+The last column is the point. A shuffled split would have reported R² = 0.94.
+Trained on 1970–1999 and tested on 2000–2015, the same model scores 0.38.
+Neighbouring months are not independent, so shuffling leaks the answer across
+the split; the honest figure is the chronological one, and it is the one quoted
+here. Ridge does worse than predicting the training mean, which only shows up
+once the split is done properly.
+
+## 5. Dashboard
 
 `streamlit run src/dashboard.py` gives three views: the assimilated head field
 with its per-cell uncertainty, the monitoring network with observed against
 assimilated series and the QC log, and management scenarios with forecast
 bands.
 
-## Reproducing
+## Getting started
 
+Open the folder in VS Code, then create an environment and install everything.
+
+**macOS / Linux**
 ```bash
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-get-modflow ~/.local/bin          # MODFLOW 6 executable, tested with 6.9
-python run_all.py                 # ~10 minutes end to end
-streamlit run src/dashboard.py
+get-modflow :python          # MODFLOW 6 into the venv, tested with 6.9
+```
+
+**Windows (PowerShell)**
+```powershell
+py -m venv .venv; .\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+get-modflow :python
+```
+
+`get-modflow` ships with FloPy and puts `mf6` beside the interpreter, so the
+code finds it on PATH. If you install it elsewhere, set `MF6_EXE` to its full
+path instead.
+
+In VS Code press **Ctrl/Cmd+Shift+P → Python: Select Interpreter** and pick
+`.venv`. The bundled `.vscode/launch.json` then gives you one run
+configuration per stage in the Run and Debug panel, plus the dashboard.
+
+From a terminal:
+```bash
+python run_all.py                 # every stage in order, ~10 minutes
+streamlit run src/dashboard.py    # the dashboard, at localhost:8501
 ```
 
 Every number in this README comes from `run_all.py`; seeds are fixed, so a
-rerun reproduces them exactly.
+rerun reproduces them exactly. The real-record stage downloads its data on
+first run and needs an internet connection.
 
 ## Limitations
 
 These matter more than the results, so they are stated plainly.
 
-- **Synthetic throughout.** No real aquifer, no real piezometric record, no
-  real abstraction data. Nothing here has been validated against a field site.
+- **The twin itself is synthetic.** The MODFLOW model, the assimilation and the
+  surrogate are all exercised against an invented aquifer; only the quality
+  control and the train–test discipline of section 4 have met real data, and
+  that was a single well in a temperate Dutch setting, not a semi-arid
+  Moroccan one.
+- **The real-data model is not the twin.** Section 4 is a statistical model of
+  one well, not a physically based twin with assimilation. The two halves have
+  not been joined.
 - **The setting is favourable.** Truth and ensemble are drawn from the same
   geostatistical model, so the filter faces parameter error but not structural
   error. Real aquifers punish model structure far harder than this.
@@ -174,7 +248,9 @@ These matter more than the results, so they are stated plainly.
 | `src/pipeline.py` | synthetic observation generation, quality control |
 | `src/assimilate.py` | localised ensemble Kalman filter, open-loop comparison |
 | `src/surrogate.py` | PCA + MLP surrogate, benchmarked against held-out MODFLOW |
-| `src/figures.py` | every figure in this README |
+| `src/real_data.py` | the same QC and an honest temporal split on a real 55-year record |
+| `src/figures.py` | figures 1–6 |
+| `src/figures_real.py` | figure 7, the real record |
 | `src/dashboard.py` | Streamlit dashboard |
 
 Built with MODFLOW 6, FloPy, NumPy, pandas, scikit-learn and Streamlit.

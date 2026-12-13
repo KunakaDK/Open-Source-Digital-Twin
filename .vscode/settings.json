@@ -1,0 +1,6 @@
+{
+  "python.analysis.extraPaths": ["${workspaceFolder}/src"],
+  "python.terminal.activateEnvironment": true,
+  "files.exclude": { "**/__pycache__": true, "**/*.pyc": true },
+  "files.watcherExclude": { "**/results/**": true, "**/data/real/**": true }
+}
